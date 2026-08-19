@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>eFootball Championship League</title>
+    <!-- Tailwind CSS for styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Supabase JS Client -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen font-sans">
+
+    <!-- Header -->
+    <header class="bg-slate-900 border-b border-slate-800 py-6 px-4 text-center">
+        <h1 class="text-3xl font-black tracking-wider text-emerald-400 uppercase">eFootball Championship League</h1>
+        <p class="text-sm text-slate-400 mt-1">12 Players • Official Standings & Fixtures</p>
+    </header>
+
+    <!-- Navigation Tabs -->
+    <nav class="flex justify-center bg-slate-900/50 border-b border-slate-800 p-2 gap-4">
+        <button onclick="switchTab('standings')" id="btn-standings" class="px-6 py-2 rounded-lg font-bold bg-emerald-500 text-slate-950 transition">Standings</button>
+        <button onclick="switchTab('fixtures')" id="btn-fixtures" class="px-6 py-2 rounded-lg font-bold bg-slate-800 text-slate-300 hover:bg-slate-700 transition">Fixtures</button>
+    </nav>
+
+    <!-- Main Container -->
+    <main class="max-w-4xl mx-auto p-4 mt-4">
+
+        <!-- Standings Section -->
+        <section id="section-standings" class="space-y-4">
+            <h2 class="text-xl font-bold text-slate-200">League Table</h2>
+            <div class="overflow-x-auto rounded-xl border border-slate-800 bg-slate-900 shadow-xl">
+                <table class="w-full text-left border-collapse text-sm">
+                    <thead>
+                        <tr class="bg-slate-800/80 text-slate-400 border-b border-slate-700">
+                            <th class="p-3 text-center">Pos</th>
+                            <th class="p-3">Player</th>
+                            <th class="p-3 text-center">P</th>
+                            <th class="p-3 text-center">W</th>
+                            <th class="p-3 text-center">D</th>
+                            <th class="p-3 text-center">L</th>
+                            <th class="p-3 text-center">GF</th>
+                            <th class="p-3 text-center">GA</th>
+                            <th class="p-3 text-center">GD</th>
+                            <th class="p-3 text-center font-bold text-emerald-400">Pts</th>
+                        </tr>
+                    </thead>
+                    <tbody id="standings-body" class="divide-y divide-slate-800">
+                        <tr><td colspan="10" class="p-6 text-center text-slate-500">Loading standings...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- Fixtures Section -->
+        <section id="section-fixtures" class="hidden space-y-4">
+            <div class="flex justify-between items-center">
+                <h2 class="text-xl font-bold text-slate-200">Matchday Fixtures</h2>
+                <select id="matchday-select" onchange="loadFixtures()" class="bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-sm font-semibold text-slate-200 focus:outline-none focus:border-emerald-500">
+                    <!-- Options populated dynamically -->
+                </select>
+            </div>
+            <div id="fixtures-container" class="grid gap-3">
+                <p class="text-center text-slate-500 py-6">Loading fixtures...</p>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Supabase Logic -->
+    <script>
+        const SUPABASE_URL = 'https://rflhaqaedrqeqzlkksdt.supabase.co';
+        const SUPABASE_ANON_KEY = 'Sb_secret_Ymvs-emOrTxLTlAFqIrKxg_swR2Z-qV';
+        const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+        function switchTab(tab) {
+            const standingsSec = document.getElementById('section-standings');
+            const fixturesSec = document.getElementById('section-fixtures');
+            const btnStandings = document.getElementById('btn-standings');
+            const btnFixtures = document.getElementById('btn-fixtures');
+
+            if (tab === 'standings') {
+                standingsSec.classList.remove('hidden');
+                fixturesSec.classList.add('hidden');
+                btnStandings.className = 'px-6 py-2 rounded-lg font-bold bg-emerald-500 text-slate-950 transition';
+                btnFixtures.className = 'px-6 py-2 rounded-lg font-bold bg-slate-800 text-slate-300 hover:bg-slate-700 transition';
+                fetchStandings();
+            } else {
+                fixturesSec.classList.remove('hidden');
+                standingsSec.classList.add('hidden');
+                btnFixtures.className = 'px-6 py-2 rounded-lg font-bold bg-emerald-500 text-slate-950 transition';
+                btnStandings.className = 'px-6 py-2 rounded-lg font-bold bg-slate-800 text-slate-300 hover:bg-slate-700 transition';
+                initMatchdays();
+            }
+        }
+
+        async function fetchStandings() {
+            const tbody = document.getElementById('standings-body');
+            tbody.innerHTML = `<tr><td colspan="10" class="p-6 text-center text-slate-500">Loading standings...</td></tr>`;
+
+            const { data, error } = await supabaseClient
+                .from('league_standings')
+                .select('*');
+
+            if (error) {
+                tbody.innerHTML = `<tr><td colspan="10" class="p-6 text-center text-red-400">Error loading standings.</td></tr>`;
+                return;
+            }
+
+            if (!data || data.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="10" class="p-6 text-center text-slate-500">No standings data found.</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = '';
+            data.forEach((row, index) => {
+                const tr = document.createElement('tr');
+                tr.className = index % 2 === 0 ? 'bg-slate-900/50 hover:bg-slate-800/50' : 'bg-slate-900 hover:bg-slate-800/50';
+                tr.innerHTML = `
+                    <td class="p-3 text-center font-bold text-slate-400">${index + 1}</td>
+                    <td class="p-3 font-semibold text-slate-200">${row.player_name}</td>
+                    <td class="p-3 text-center text-slate-300">${row.matches_played}</td>
+                    <td class="p-3 text-center text-slate-300">${row.wins}</td>
+                    <td class="p-3 text-center text-slate-300">${row.draws}</td>
+                    <td class="p-3 text-center text-slate-300">${row.losses}</td>
+                    <td class="p-3 text-center text-slate-300">${row.goals_for}</td>
+                    <td class="p-3 text-center text-slate-300">${row.goals_against}</td>
+                    <td class="p-3 text-center text-slate-300">${row.goal_difference > 0 ? '+' + row.goal_difference : row.goal_difference}</td>
+                    <td class="p-3 text-center font-black text-emerald-400">${row.points}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        async function initMatchdays() {
+            const select = document.getElementById('matchday-select');
+            if (select.children.length > 0) return; // already loaded
+
+            // Populate matchdays 1 to 11
+            select.innerHTML = '';
+            for (let i = 1; i <= 11; i++) {
+                const opt = document.createElement('option');
+                opt.value = i;
+                opt.textContent = `Matchday ${i}`;
+                select.appendChild(opt);
+            }
+            loadFixtures();
+        }
+
+        async function loadFixtures() {
+            const matchday = document.getElementById('matchday-select').value;
+            const container = document.getElementById('fixtures-container');
+            container.innerHTML = `<p class="text-center text-slate-500 py-6">Loading fixtures...</p>`;
+
+            const { data, error } = await supabaseClient
+                .from('matches')
+                .select('*')
+                .eq('matchday', matchday)
+                .order('id', { ascending: true });
+
+            if (error) {
+                container.innerHTML = `<p class="text-center text-red-400 py-6">Error loading fixtures.</p>`;
+                return;
+            }
+
+            if (!data || data.length === 0) {
+                container.innerHTML = `<p class="text-center text-slate-500 py-6">No fixtures found for Matchday ${matchday}.</p>`;
+                return;
+            }
+
+            container.innerHTML = '';
+            data.forEach(match => {
+                const card = document.createElement('div');
+                card.className = 'bg-slate-900 border border-slate-800 rounded-xl p-4 flex items-center justify-between shadow-md';
+                card.innerHTML = `
+                    <div class="flex-1 text-right font-semibold text-slate-200 truncate pr-3">${match.home_player}</div>
+                    <div class="px-4 py-1.5 bg-slate-950 border border-slate-800 rounded-lg text-emerald-400 font-mono font-bold tracking-widest text-center min-w-[70px]">
+                        ${match.played ? `${match.home_score} - ${match.away_score}` : 'vs'}
+                    </div>
+                    <div class="flex-1 text-left font-semibold text-slate-200 truncate pl-3">${match.away_player}</div>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        // Load standings by default on page load
+        fetchStandings();
+    </script>
+</body>
+</html>
